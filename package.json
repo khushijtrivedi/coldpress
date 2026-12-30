@@ -2,6 +2,7 @@
     "name": "coldpress",
     "private": true,
     "scripts": {
-        "dev:web": "pnpm --filter web dev"
+        "dev:web": "pnpm --filter web dev",
+        "dev:ingestion": "uv run --directory services/ingestion uvicorn app.main:app --reload --port 8000"
     }
 }
