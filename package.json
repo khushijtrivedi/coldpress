@@ -7,6 +7,8 @@
         "infra:up": "docker compose up -d --wait",
         "infra:down": "docker compose down",
         "db:create": "pnpm -C apps/web db:create",
-        "db:migrate": "pnpm -C apps/web db:migrate"
+        "db:migrate": "pnpm -C apps/web db:migrate",
+        "logs:create": "printf 'Migration name: ' && read -r name && uv run --directory services/ingestion alembic revision --autogenerate -m \"$name\"",
+        "logs:migrate": "uv run --directory services/ingestion alembic upgrade head"
     }
 }
