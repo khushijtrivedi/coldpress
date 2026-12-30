@@ -1,0 +1,7 @@
+{
+    "name": "coldpress",
+    "private": true,
+    "scripts": {
+        "dev:web": "pnpm --filter web dev"
+    }
+}
