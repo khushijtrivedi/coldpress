@@ -1,0 +1,61 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ConversationStatus {
+  active
+  cancelled
+}
+
+enum MessageRole {
+  user
+  assistant
+}
+
+enum MessageStatus {
+  streaming
+  completed
+  cancelled
+  failed
+}
+
+model Conversation {
+  id        String             @id @default(uuid(7)) @db.Uuid
+  visitorId String             @map("visitor_id") @db.Uuid
+  title     String
+  status    ConversationStatus @default(active)
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  messages Message[]
+
+  @@index([visitorId, updatedAt])
+  @@map("conversations")
+}
+
+model Message {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  conversationId String        @map("conversation_id") @db.Uuid
+  parentId       String?       @map("parent_id") @db.Uuid
+  role           MessageRole
+  content        String
+  status         MessageStatus @default(completed)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  parent       Message?     @relation("MessageReplies", fields: [parentId], references: [id])
+  replies      Message[]    @relation("MessageReplies")
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}

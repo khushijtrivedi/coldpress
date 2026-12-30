@@ -5,6 +5,8 @@
         "dev:web": "pnpm --filter web dev",
         "dev:ingestion": "uv run --directory services/ingestion uvicorn app.main:app --reload --port 8000",
         "infra:up": "docker compose up -d --wait",
-        "infra:down": "docker compose down"
+        "infra:down": "docker compose down",
+        "db:create": "pnpm -C apps/web db:create",
+        "db:migrate": "pnpm -C apps/web db:migrate"
     }
 }
