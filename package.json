@@ -3,6 +3,8 @@
     "private": true,
     "scripts": {
         "dev:web": "pnpm --filter web dev",
-        "dev:ingestion": "uv run --directory services/ingestion uvicorn app.main:app --reload --port 8000"
+        "dev:ingestion": "uv run --directory services/ingestion uvicorn app.main:app --reload --port 8000",
+        "infra:up": "docker compose up -d --wait",
+        "infra:down": "docker compose down"
     }
 }
