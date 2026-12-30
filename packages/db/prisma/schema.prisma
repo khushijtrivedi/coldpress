@@ -29,6 +29,12 @@ enum MessageStatus {
   failed
 }
 
+enum InferenceStatus {
+  success
+  error
+  cancelled
+}
+
 model Conversation {
   id        String             @id @default(uuid(7)) @db.Uuid
   visitorId String             @map("visitor_id") @db.Uuid
@@ -58,4 +64,39 @@ model Message {
 
   @@index([conversationId, createdAt])
   @@map("messages")
+}
+
+model InferenceLog {
+  // Created by the SDK, so a log sent twice is saved only once.
+  id String @id @db.Uuid
+
+  app            String
+  flow           String?
+  runId          String? @map("run_id") @db.Uuid
+  conversationId String? @map("conversation_id")
+
+  provider     String
+  model        String
+  status       InferenceStatus
+  errorType    String?         @map("error_type")
+  errorMessage String?         @map("error_message")
+
+  // Empty when the call fails before the provider reports usage.
+  inputTokens  Int? @map("input_tokens")
+  outputTokens Int? @map("output_tokens")
+  latencyMs    Int  @map("latency_ms")
+  ttftMs       Int? @map("ttft_ms")
+
+  inputPreview  String? @map("input_preview")
+  outputPreview String? @map("output_preview")
+  metadata      Json    @default("{}")
+
+  startedAt  DateTime @map("started_at") @db.Timestamptz(3)
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  @@index([startedAt])
+  @@index([app, startedAt])
+  @@index([runId])
+  @@index([conversationId])
+  @@map("inference_logs")
 }

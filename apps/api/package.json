@@ -1,0 +1,22 @@
+{
+    "name": "@coldpress/api",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "tsx watch --env-file=.env src/index.ts",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@coldpress/db": "workspace:*",
+        "@google/genai": "^3.12.0",
+        "@hono/node-server": "^2.2.0",
+        "hono": "^5.0.6",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@types/node": "^22.20.8",
+        "tsx": "^4.23.18",
+        "typescript": "^5.9.3"
+    }
+}
