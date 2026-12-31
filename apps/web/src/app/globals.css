@@ -13,6 +13,8 @@
   --accent: #465e43;
   --on-accent: #fdfdf8;
   --danger: #b4532f;
+  --chart-strong: #465e43;
+  --chart-soft: #7a9a75;
 }
 
 .dark {
@@ -25,6 +27,8 @@
   --accent: #4f7350;
   --on-accent: #fdfdf8;
   --danger: #e08a66;
+  --chart-strong: #6f9a6b;
+  --chart-soft: #b5d1af;
 }
 
 @theme inline {
@@ -41,6 +45,8 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-serif: var(--font-source-serif);
+  --color-chart-strong: var(--chart-strong);
+  --color-chart-soft: var(--chart-soft);
 }
 
 /* Markdown replies use the same colours as the rest of the app. */
