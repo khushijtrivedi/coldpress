@@ -1,3 +1,10 @@
-export default function HomePage() {
-  return <h1 className="p-8 text-2xl font-semibold">Coldpress</h1>;
+import { Suspense } from "react";
+import { Chat } from "@/components/chat";
+
+export default function ChatPage() {
+  return (
+    <Suspense>
+      <Chat />
+    </Suspense>
+  );
 }

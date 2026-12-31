@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-
+const API_URL = process.env.API_URL ?? "http://localhost:4000";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Compression holds text back, so replies would show up all at once.
+  compress: false,
+  // The browser only talks to this site, so the visitor cookie just works.
+  rewrites: async () => [{ source: "/api/:path*", destination: `${API_URL}/api/:path*` }],
 };
 
 export default nextConfig;
