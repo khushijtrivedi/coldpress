@@ -1,0 +1,20 @@
+{
+    "name": "@coldpress/live",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@coldpress/api": "workspace:*",
+        "@coldpress/ingestion": "workspace:*",
+        "@hono/node-server": "^2.2.0",
+        "hono": "^5.0.6",
+        "tsx": "^4.23.18"
+    },
+    "devDependencies": {
+        "@types/node": "^22.20.8",
+        "typescript": "^5.9.3"
+    }
+}

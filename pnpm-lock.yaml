@@ -70,6 +70,31 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  apps/live:
+    dependencies:
+      '@coldpress/api':
+        specifier: workspace:*
+        version: link:../api
+      '@coldpress/ingestion':
+        specifier: workspace:*
+        version: link:../ingestion
+      '@hono/node-server':
+        specifier: ^2.2.0
+        version: 2.2.0(hono@5.0.6)
+      hono:
+        specifier: ^5.0.6
+        version: 5.0.6
+      tsx:
+        specifier: ^4.23.18
+        version: 4.23.18
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
   apps/web:
     dependencies:
       '@tanstack/react-query':

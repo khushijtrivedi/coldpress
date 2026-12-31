@@ -49,14 +49,20 @@ export type Stats = {
 };
 
 export class RequestError extends Error {
-    constructor(readonly status: number) {
-        super(`Request failed (${status})`);
+    constructor(
+        readonly status: number,
+        message?: string,
+    ) {
+        super(message ?? `Request failed (${status})`);
     }
 }
 
 async function request(path: string, init?: RequestInit) {
     const response = await fetch(`/api${path}`, init);
-    if (!response.ok) throw new RequestError(response.status);
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new RequestError(response.status, body?.error);
+    }
     return response;
 }
 

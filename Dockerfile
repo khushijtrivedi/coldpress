@@ -14,10 +14,6 @@ RUN pnpm install --frozen-lockfile && pnpm db:generate
 
 ENTRYPOINT ["tini", "--"]
 
-# One image for the API, ingestion, worker and migrations. Only the command differs.
-FROM base AS backend
-USER node
-
 FROM base AS web
 ARG NEXT_PUBLIC_CONTACT_EMAIL
 ENV API_URL=http://api:4000 INGESTION_URL=http://ingestion:4001
@@ -26,3 +22,8 @@ RUN node_modules/.bin/next build && chown -R node .next
 USER node
 EXPOSE 3000
 CMD ["node_modules/.bin/next", "start"]
+
+# Last, so hosts that build without a target get this one.
+# One image for the API, ingestion, worker and migrations. Only the command differs.
+FROM base AS backend
+USER node

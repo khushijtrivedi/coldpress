@@ -1,17 +1,19 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef } from "react";
 import { useChat } from "@/hooks/use-chat";
-import { useCancelConversation, useConversation } from "@/hooks/use-conversations";
 import { MessageBox } from "./message-box";
 import { MessageItem } from "./message-item";
+import { useEffect, useRef, useState } from "react";
+import { useCancelConversation, useConversation, useConversations } from "@/hooks/use-conversations";
 
 export function Chat() {
     const router = useRouter();
     const conversationId = useSearchParams().get("chat");
     const { data: chat, isLoading, isError } = useConversation(conversationId);
     const cancel = useCancelConversation();
+    const { isPending: isWaking } = useConversations();
+    const [isSlow, setIsSlow] = useState(false);
     const { send, stop, pending, isReplying, error } = useChat({
         conversationId,
         onCreated: (id) => router.replace(`/?chat=${id}`),
@@ -23,6 +25,11 @@ export function Chat() {
     useEffect(() => {
         bottom.current?.scrollIntoView({ block: "end" });
     }, [conversationId, messages.length, lastLength, pending]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => setIsSlow(true), 3000);
+        return () => clearTimeout(timer);
+    }, []);
 
     function cancelChat(id: string) {
         stop();
@@ -66,6 +73,11 @@ export function Chat() {
 
             <footer className="mx-auto w-full max-w-3xl space-y-2 px-4 pb-6">
                 {error && <p className="text-sm text-danger">{error}</p>}
+                {isWaking && isSlow && (
+                    <p role="status" className="text-sm text-muted">
+                        Waking up the free server. This can take about a minute.
+                    </p>
+                )}
                 {chat?.status === "cancelled" && (
                     <p className="text-sm text-muted">
                         This chat is cancelled. Send a message to start it again.
@@ -73,7 +85,7 @@ export function Chat() {
                 )}
                 <MessageBox
                     isReplying={isReplying}
-                    disabled={isLoading || isError}
+                    disabled={isWaking || isLoading || isError}
                     onSend={send}
                     onStop={stop}
                 />
