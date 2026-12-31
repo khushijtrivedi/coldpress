@@ -3,6 +3,7 @@ import { stream } from "hono/streaming";
 import { z } from "zod";
 import { saveUserMessage, streamReply } from "../services/chat.service";
 import { getVisitorId } from "../visitor";
+import { withContext } from "@coldpress/sdk";
 
 const bodySchema = z.object({
     message: z.string().trim().min(1).max(4000),
@@ -27,8 +28,11 @@ export const chatRoute = new Hono().post("/", async (c) => {
         const stopped = new AbortController();
         output.onAbort(() => stopped.abort());
 
-        for await (const text of streamReply(saved.replyId, saved.history, stopped.signal)) {
-            await output.write(text);
-        }
+        const context = { flow: "chat-reply", conversationId: saved.conversationId };
+        await withContext(context, async () => {
+            for await (const text of streamReply(saved.replyId, saved.history, stopped.signal)) {
+                await output.write(text);
+            }
+        });
     });
 });

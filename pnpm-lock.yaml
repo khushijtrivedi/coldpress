@@ -13,6 +13,9 @@ importers:
       '@coldpress/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@coldpress/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@google/genai':
         specifier: ^3.12.0
         version: 3.12.0
@@ -119,6 +122,15 @@ importers:
       prisma:
         specifier: ^7.10.1
         version: 7.10.1(@types/node@22.20.8)(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/sdk:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
