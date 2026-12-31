@@ -1,0 +1,21 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: coldpress
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsUser: 1000
+      containers:
+        - name: migrate
+          image: coldpress-backend
+          imagePullPolicy: IfNotPresent
+          workingDir: /app/packages/db
+          args: ["node_modules/.bin/prisma", "migrate", "deploy"]
+          envFrom:
+            - secretRef:
+                name: coldpress-config
