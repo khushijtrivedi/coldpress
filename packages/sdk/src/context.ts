@@ -8,6 +8,6 @@ const storage = new AsyncLocalStorage<Context>();
 export const getContext = () => storage.getStore();
 
 /** Every AI call made inside `run` gets these details, and the same run ID. */
-export function withContext<T>(context: Omit<Context, "runId">, run: () => T): T {
+export function withContext<T>(context: Context, run: () => T): T {
     return storage.run({ runId: crypto.randomUUID(), ...context }, run);
 }

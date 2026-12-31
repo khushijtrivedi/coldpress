@@ -1,9 +1,16 @@
-import { gemini } from "./providers/gemini";
-import type { InferenceLog, Provider } from "./types";
 import { getContext } from "./context";
+import { gemini } from "./providers/gemini";
+import { openAiFormat } from "./providers/openai";
+import { redact } from "./redact";
+import type { InferenceLog, Provider } from "./types";
 
-const PROVIDERS: Provider[] = [gemini];
+const PROVIDERS: Provider[] = [
+    gemini,
+    openAiFormat("groq", "api.groq.com"),
+    openAiFormat("openai", "api.openai.com"),
+];
 const PREVIEW_LENGTH = 200;
+const LAST_LINE = /^data: ?\[DONE\]/m;
 
 type OnLog = (log: Omit<InferenceLog, "app">) => void;
 
@@ -13,9 +20,8 @@ export function instrumentFetch(onLog: OnLog) {
 
     globalThis.fetch = async (input, init) => {
         const url = new URL(input instanceof Request ? input.url : input);
-        const provider = PROVIDERS.find((item) => item.matchModel(url));
-        const model = provider?.matchModel(url);
-        if (!provider || !model) return originalFetch(input, init);
+        const provider = PROVIDERS.find((item) => item.matches(url));
+        if (!provider) return originalFetch(input, init);
 
         const context = getContext();
         const startedAt = new Date();
@@ -33,24 +39,23 @@ export function instrumentFetch(onLog: OnLog) {
             // A problem in our logging must never break the app.
             try {
                 const output = safely(() => provider.readOutput(body));
-                const requestBody = init?.body;
+                const requestBody = typeof init?.body === "string" ? init.body : "";
                 onLog({
                     id: crypto.randomUUID(),
                     ...context,
                     provider: provider.name,
-                    model,
+                    model: safely(() => provider.readModel(url, requestBody)) ?? "unknown",
                     status,
                     errorType,
-                    errorMessage: output?.errorMessage ?? (error instanceof Error ? error.message : undefined),
+                    errorMessage: preview(
+                        output?.errorMessage ?? (error instanceof Error ? error.message : undefined),
+                    ),
                     inputTokens: output?.inputTokens,
                     outputTokens: output?.outputTokens,
                     latencyMs: elapsed(),
                     ttftMs,
-                    inputPreview:
-                        typeof requestBody === "string"
-                            ? safely(() => provider.readInput(requestBody))?.slice(0, PREVIEW_LENGTH)
-                            : undefined,
-                    outputPreview: output?.text.slice(0, PREVIEW_LENGTH) || undefined,
+                    inputPreview: preview(safely(() => provider.readInput(requestBody))),
+                    outputPreview: preview(output?.text),
                     startedAt: startedAt.toISOString(),
                 });
             } catch (problem) {
@@ -100,13 +105,20 @@ export function instrumentFetch(onLog: OnLog) {
                 }
             },
             async cancel(reason) {
-                finish("cancelled");
+                // Some libraries stop reading after the last line or an error. That isn't the user stopping.
+                if (!response.ok || LAST_LINE.test(body)) done();
+                else finish("cancelled");
                 await reader.cancel(reason);
             },
         });
 
         return new Response(watched, response);
     };
+}
+
+/** Redact first and cut after, so half an email can't slip through at the end. */
+function preview(text: string | undefined) {
+    return text ? redact(text).slice(0, PREVIEW_LENGTH) : undefined;
 }
 
 function safely<T>(read: () => T): T | undefined {

@@ -1,4 +1,62 @@
+x-backend: &backend
+  image: coldpress-backend
+  pull_policy: never
+  environment:
+    DATABASE_URL: postgresql://coldpress:coldpress@postgres:5432/coldpress
+    REDIS_URL: redis://redis:6379
+    INGESTION_API_KEY: local-key
+    DASHBOARD_CODE: ${DASHBOARD_CODE:-local}
+    COLDPRESS_URL: http://ingestion:4001/logs
+    COLDPRESS_API_KEY: local-key
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    GROQ_API_KEY: ${GROQ_API_KEY:-}
+
+x-after-migrations: &after-migrations
+  migrate:
+    condition: service_completed_successfully
+  redis:
+    condition: service_healthy
+
 services:
+  web:
+    build:
+      context: .
+      target: web
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+      - ingestion
+
+  api:
+    <<: *backend
+    working_dir: /app/apps/api
+    command: node --import tsx --import ./src/instrument.ts src/index.ts
+    depends_on: *after-migrations
+
+  ingestion:
+    <<: *backend
+    working_dir: /app/apps/ingestion
+    command: node --import tsx src/index.ts
+    depends_on: *after-migrations
+
+  worker:
+    <<: *backend
+    working_dir: /app/apps/ingestion
+    command: node --import tsx src/worker.ts
+    depends_on: *after-migrations
+
+  migrate:
+    <<: *backend
+    build:
+      context: .
+      target: backend
+    working_dir: /app/packages/db
+    command: node_modules/.bin/prisma migrate deploy
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   postgres:
     image: postgres:17-alpine
     environment:

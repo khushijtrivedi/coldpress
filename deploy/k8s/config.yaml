@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: coldpress
+---
+# Local values only. Real API keys come from .env, see up.sh.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: coldpress-config
+  namespace: coldpress
+stringData:
+  DATABASE_URL: postgresql://coldpress:coldpress@postgres:5432/coldpress
+  REDIS_URL: redis://redis:6379
+  INGESTION_API_KEY: local-key
+  COLDPRESS_URL: http://ingestion:4001/logs
+  COLDPRESS_API_KEY: local-key

@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { sendMessage, type Conversation, type Message } from "@/lib/api";
+import { sendMessage, type Conversation, type Message, type ModelName } from "@/lib/api";
 import { conversationKey, conversationsKey } from "./use-conversations";
 
 type Options = {
@@ -15,7 +15,7 @@ export function useChat({ conversationId, onCreated }: Options) {
     const [isReplying, setIsReplying] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    async function send(message: string) {
+    async function send(message: string, model: ModelName) {
         const abort = new AbortController();
         controller.current = abort;
         setPending(message);
@@ -40,7 +40,7 @@ export function useChat({ conversationId, onCreated }: Options) {
 
         try {
             const response = await sendMessage(
-                { message, conversationId: conversationId ?? undefined },
+                { message, model, conversationId: conversationId ?? undefined },
                 abort.signal,
             );
             id = response.conversationId;

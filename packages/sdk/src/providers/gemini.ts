@@ -1,4 +1,5 @@
 import type { Provider } from "../types";
+import { readChunks } from "./read-chunks";
 
 type Part = { text?: string };
 
@@ -12,25 +13,17 @@ type GeminiChunk = {
     error?: { message?: string };
 };
 
+const MODEL_IN_PATH = /\/models\/([^/:]+):(?:streamGenerateContent|generateContent)$/;
+
 const joinText = (parts: Part[] = []) => parts.map((part) => part.text ?? "").join("");
-
-/** A streamed reply comes as many "data: {...}" lines, a normal one as a single JSON. */
-function readChunks(body: string): GeminiChunk[] {
-    if (body.trimStart().startsWith("{")) return [JSON.parse(body)];
-
-    return body
-        .split("\n")
-        .filter((line) => line.startsWith("data:"))
-        .map((line) => JSON.parse(line.slice(5)));
-}
 
 export const gemini: Provider = {
     name: "google",
 
-    matchModel(url) {
-        if (url.hostname !== "generativelanguage.googleapis.com") return undefined;
-        return url.pathname.match(/\/models\/([^/:]+):(?:streamGenerateContent|generateContent)$/)?.[1];
-    },
+    matches: (url) =>
+        url.hostname === "generativelanguage.googleapis.com" && MODEL_IN_PATH.test(url.pathname),
+
+    readModel: (url) => url.pathname.match(MODEL_IN_PATH)?.[1] ?? "unknown",
 
     readInput(body) {
         const { contents } = JSON.parse(body) as { contents?: { parts?: Part[] }[] };
@@ -38,7 +31,7 @@ export const gemini: Provider = {
     },
 
     readOutput(body) {
-        const chunks = readChunks(body);
+        const chunks = readChunks<GeminiChunk>(body);
         const usage = chunks.findLast((chunk) => chunk.usageMetadata)?.usageMetadata;
 
         return {
