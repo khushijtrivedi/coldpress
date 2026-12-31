@@ -14,9 +14,45 @@ export type Message = {
 
 export type Conversation = Omit<ConversationSummary, "updatedAt"> & { messages: Message[] };
 
+export type Range = "1h" | "24h" | "7d";
+
+export type Stats = {
+    summary: {
+        calls: number;
+        errorRate: number;
+        averageLatencyMs: number | null;
+        tokens: number;
+    };
+    bucketMinutes: number;
+    buckets: {
+        time: string;
+        calls: number;
+        errors: number;
+        p50: number | null;
+        p95: number | null;
+    }[];
+    recent: {
+        id: string;
+        app: string;
+        model: string;
+        status: "success" | "error" | "cancelled";
+        errorType: string | null;
+        inputTokens: number | null;
+        outputTokens: number | null;
+        latencyMs: number;
+        startedAt: string;
+    }[];
+};
+
+export class RequestError extends Error {
+    constructor(readonly status: number) {
+        super(`Request failed (${status})`);
+    }
+}
+
 async function request(path: string, init?: RequestInit) {
     const response = await fetch(`/api${path}`, init);
-    if (!response.ok) throw new Error(`Request failed (${response.status})`);
+    if (!response.ok) throw new RequestError(response.status);
     return response;
 }
 
@@ -47,4 +83,16 @@ export async function sendMessage(
     if (!conversationId || !response.body) throw new Error("The reply was empty");
 
     return { conversationId, text: response.body.pipeThrough(new TextDecoderStream()) };
+}
+
+export async function fetchStats(range: Range): Promise<Stats> {
+    return (await request(`/dashboard/stats?range=${range}`)).json();
+}
+
+export async function unlockDashboard(code: string) {
+    await request("/dashboard/access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+    });
 }
