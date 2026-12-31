@@ -10,7 +10,13 @@ export const conversationsKey = ["conversations"];
 export const conversationKey = (id: string) => ["conversation", id];
 
 export function useConversations() {
-    return useQuery({ queryKey: conversationsKey, queryFn: fetchConversations });
+    return useQuery({
+        queryKey: conversationsKey,
+        queryFn: fetchConversations,
+        // The free server sleeps when nobody uses it and needs about a minute to wake up.
+        retry: 15,
+        retryDelay: 5000,
+    });
 }
 
 export function useConversation(id: string | null) {

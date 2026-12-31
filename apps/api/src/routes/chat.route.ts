@@ -5,6 +5,7 @@ import { saveUserMessage, streamReply } from "../services/chat.service";
 import { getVisitorId } from "../visitor";
 import { withContext } from "@coldpress/sdk";
 import { MODELS, type ModelName } from "../llm";
+import { findLimitReached } from "../services/limit.service";
 
 const bodySchema = z.object({
     message: z.string().trim().min(1).max(4000),
@@ -16,8 +17,12 @@ export const chatRoute = new Hono().post("/", async (c) => {
     const body = bodySchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "Invalid message" }, 400);
 
+    const visitorId = getVisitorId(c);
+    const limitReached = await findLimitReached(visitorId);
+    if (limitReached) return c.json({ error: limitReached }, 429);
+
     const saved = await saveUserMessage({
-        visitorId: getVisitorId(c),
+        visitorId,
         conversationId: body.data.conversationId,
         content: body.data.message,
     });

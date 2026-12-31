@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { sendMessage, type Conversation, type Message, type ModelName } from "@/lib/api";
+import { sendMessage, type Conversation, type Message, type ModelName, RequestError } from "@/lib/api";
 import { conversationKey, conversationsKey } from "./use-conversations";
 
 type Options = {
@@ -68,9 +68,10 @@ export function useChat({ conversationId, onCreated }: Options) {
 
             // The server knows if the reply finished or failed.
             await queryClient.invalidateQueries({ queryKey: conversationKey(id) });
-        } catch {
+        } catch (problem) {
             if (abort.signal.aborted) updateReply({ status: "cancelled" });
             else if (reply.content) updateReply({ status: "failed" });
+            else if (problem instanceof RequestError && problem.status === 429) setError(problem.message);
             else setError("Your message could not be sent. Please try again.");
         } finally {
             setPending(null);
