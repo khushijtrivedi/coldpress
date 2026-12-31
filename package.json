@@ -4,7 +4,7 @@
     "scripts": {
         "dev:web": "pnpm --filter web dev",
         "dev:backend": "pnpm --parallel --filter @coldpress/api --filter @coldpress/ingestion run \"/^dev/\"",
-        "infra:up": "docker compose up -d --wait",
+        "infra:up": "docker compose up -d --wait postgres redis",
         "infra:down": "docker compose down",
         "db:create": "pnpm -C packages/db db:create",
         "db:migrate": "pnpm -C packages/db db:migrate",
