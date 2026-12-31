@@ -1,3 +1,7 @@
+export const MODELS = { gemini: "Gemini Flash-Lite", groq: "GPT-OSS 120B" };
+
+export type ModelName = keyof typeof MODELS;
+
 export type ConversationSummary = {
     id: string;
     title: string;
@@ -69,7 +73,7 @@ export async function cancelConversation(id: string) {
 }
 
 export async function sendMessage(
-    body: { message: string; conversationId?: string },
+    body: { message: string; model: ModelName; conversationId?: string },
     signal: AbortSignal,
 ) {
     const response = await request("/chat", {

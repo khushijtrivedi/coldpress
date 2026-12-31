@@ -20,8 +20,8 @@ export type InferenceLog = {
 
 export type Provider = {
     name: string;
-    /** Returns the model name, or undefined if this isn't an AI call. */
-    matchModel(url: URL): string | undefined;
+    matches(url: URL): boolean;
+    readModel(url: URL, body: string): string;
     readInput(body: string): string | undefined;
     readOutput(body: string): Pick<InferenceLog, "inputTokens" | "outputTokens" | "errorMessage"> & {
         text: string;

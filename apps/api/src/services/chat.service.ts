@@ -1,5 +1,5 @@
 import { db, type MessageStatus } from "@coldpress/db";
-import { streamGemini } from "../llm/gemini";
+import { MODELS, type ModelName } from "../llm";
 import type { ChatMessage } from "../llm/types";
 
 const HISTORY_LIMIT = 20;
@@ -62,16 +62,21 @@ export async function saveUserMessage({ visitorId, conversationId, content }: Ne
 }
 
 /** Streams the reply and saves whatever text we got, even if it stops halfway. */
-export async function* streamReply(replyId: string, history: ChatMessage[], signal: AbortSignal) {
+export async function* streamReply(
+    model: ModelName,
+    replyId: string,
+    history: ChatMessage[],
+    signal: AbortSignal,
+) {
     let content = "";
     let status: MessageStatus = "cancelled";
 
     try {
-        for await (const text of streamGemini(history, signal)) {
+        for await (const text of MODELS[model](history, signal)) {
             content += text;
             yield text;
         }
-        status = "completed";
+        status = signal.aborted ? "cancelled" : "completed";
     } catch (error) {
         if (signal.aborted) return;
         status = "failed";
