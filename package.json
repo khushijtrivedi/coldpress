@@ -3,7 +3,7 @@
     "private": true,
     "scripts": {
         "dev:web": "pnpm --filter web dev",
-        "dev:api": "pnpm -C apps/api dev",
+        "dev:backend": "pnpm --parallel --filter @coldpress/api --filter @coldpress/ingestion run \"/^dev/\"",
         "infra:up": "docker compose up -d --wait",
         "infra:down": "docker compose down",
         "db:create": "pnpm -C packages/db db:create",
