@@ -1,66 +1,158 @@
 # Coldpress
 
-Lightweight inference logging for LLM apps.
+A chatbot, and a small system that logs every AI call it makes.
 
-Coldpress records every LLM call an app makes: the model, tokens, latency and errors. It comes with a chatbot to try it on, but any app can send logs to it.
+**Live demo:** (https://coldpress-eight.vercel.app/) (the free server sleeps when unused, so the first load can take about a minute)
 
-> **Status:** in progress
+**Architecture notes:** [docs/architecture.md](docs/architecture.md)
 
-## Progress
+![Chat](docs/images/chat.png)
 
-- [x] Project setup
-- [x] Database tables
-- [ ] Chatbot with streaming, list, resume and cancel
-- [ ] SDK that captures LLM calls automatically
-- [ ] Ingestion API, queue and worker
-- [ ] PII redaction
-- [ ] Dashboard
-- [ ] One-command Docker setup
-- [ ] Kubernetes
+| A reply streaming in                                  | A cancelled chat                               |
+| ----------------------------------------------------- | ---------------------------------------------- |
+| ![Reply streaming in](docs/images/chat-streaming.png) | ![Cancelled chat](docs/images/chat-cancel.png) |
 
-## Project structure
+![Dashboard](docs/images/dashboard.png)
 
-| Folder | What it does | Tables |
-| --- | --- | --- |
-| `apps/web` | Next.js: chat UI, chat backend and dashboard | `conversations`, `messages` |
-| `services/ingestion` | Python: receives and saves logs | `inference_logs` |
+The dashboard stays locked until you enter the access code:
 
-Both use one Postgres database, split into a `chat` schema and a `logs` schema. Each app keeps its own data, and Coldpress stores only the logs.
+![Locked dashboard](docs/images/dashboard-lock.png)
 
-## Setup
+## What it does
 
-You need Node.js 22+, pnpm, uv and Docker.
+- **Chatbot:** multi-turn chat with streaming replies. You can list, resume, stop and cancel conversations.
+- **Two providers:** Gemini and Groq (GPT-OSS 120B).
+- **SDK:** one `init()` call logs every AI call automatically: model, provider, latency, time to first token, tokens, status, errors, conversation ID and short previews.
+- **Ingestion:** a separate service checks the logs and puts them in a queue. A worker saves them.
+- **Redaction:** emails, phone numbers, cards, Aadhaar, PAN and API keys are removed from previews before they leave the app.
+- **Dashboard:** calls, errors, latency (p50 and p95) and tokens. It opens with an access code and never shows what people typed.
 
-1. Install packages:
+## How it fits together
+
+```mermaid
+flowchart LR
+  Browser --> Web[Website]
+  Web --> API[Chat API + SDK]
+  Web -->|dashboard| Ingestion
+  API --> AI[Gemini / Groq]
+  API -->|chats| DB[(Postgres)]
+  API -->|logs, in batches| Ingestion[Ingestion API]
+  Ingestion --> Queue[(Redis Stream)]
+  Queue --> Worker
+  Worker -->|logs| DB
+  DB -->|stats| Ingestion
+```
+
+| Folder           | What is in it                                    |
+| ---------------- | ------------------------------------------------ |
+| `apps/web`       | Next.js website: chat and dashboard              |
+| `apps/api`       | Chat API (Hono)                                  |
+| `apps/ingestion` | Ingestion API, worker and dashboard stats        |
+| `apps/live`      | Runs the backend as one server, for free hosting |
+| `packages/sdk`   | The logging SDK                                  |
+| `packages/db`    | Prisma schema and migrations                     |
+| `deploy/k8s`     | Kubernetes files                                 |
+
+## Run it
+
+You need Docker and two free API keys: [Gemini](https://aistudio.google.com) and [Groq](https://console.groq.com).
+
+```bash
+cp .env.example .env   # add your keys
+docker compose up --build
+```
+
+Open http://localhost:3000. The dashboard is at `/dashboard`, and the local code is `local` unless you change it in `.env`.
+
+### On Kubernetes
+
+Needs `k3d` and `kubectl`, and the same `.env` file.
+
+```bash
+pnpm k8s:up     # http://localhost:8080
+pnpm k8s:down
+```
+
+<details>
+<summary>Run it for development</summary>
+
+Needs Node 24+ and pnpm 11. Create these files:
+
+```bash
+# packages/db/.env
+DATABASE_URL=postgresql://coldpress:coldpress@localhost:5433/coldpress
+
+# apps/api/.env
+DATABASE_URL=postgresql://coldpress:coldpress@localhost:5433/coldpress
+GEMINI_API_KEY=
+GROQ_API_KEY=
+COLDPRESS_URL=http://localhost:4001/logs
+COLDPRESS_API_KEY=local-key
+
+# apps/ingestion/.env
+DATABASE_URL=postgresql://coldpress:coldpress@localhost:5433/coldpress
+REDIS_URL=redis://localhost:6380
+INGESTION_API_KEY=local-key
+DASHBOARD_CODE=local
+```
 
 ```bash
 pnpm install
-uv sync --directory services/ingestion
-```
-
-2. Create `apps/web/.env`:
-
-```
-DATABASE_URL="postgresql://coldpress:coldpress@localhost:5433/coldpress?schema=chat"
-```
-
-3. Create `services/ingestion/.env`:
-
-```
-DATABASE_URL=postgresql+psycopg://coldpress:coldpress@localhost:5433/coldpress
-```
-
-4. Start Postgres and Redis, then create the tables:
-
-```bash
 pnpm infra:up
+pnpm db:generate
 pnpm db:migrate
-pnpm logs:migrate
+pnpm dev:backend
+pnpm dev:web      # in a second terminal
 ```
 
-5. Run each app in its own terminal:
+</details>
 
-```bash
-pnpm dev:web        # http://localhost:3000
-pnpm dev:ingestion  # http://localhost:8000/docs
+## Using the SDK
+
+```ts
+import { init, withContext } from "@coldpress/sdk";
+
+init({
+  app: "chatbot",
+  url: process.env.COLDPRESS_URL,
+  apiKey: process.env.COLDPRESS_API_KEY,
+});
+
+// Optional: connect calls to a conversation.
+await withContext({ flow: "chat-reply", conversationId }, () => askTheModel());
 ```
+
+It watches `fetch`, so the code that calls the model doesn't change. Load it before any AI library, because some of them keep their own copy of `fetch`.
+
+## Schema decisions
+
+| Table            | What it stores                                         |
+| ---------------- | ------------------------------------------------------ |
+| `conversations`  | Title, status and the visitor who owns it              |
+| `messages`       | Each message, its status and the message it replies to |
+| `inference_logs` | One row for each AI call                               |
+
+- **Logs have no foreign key to chats.** Other apps can send logs too, and a log should still be saved if its chat is missing. `conversation_id` is plain text for the same reason.
+- **The SDK creates the log ID.** If a log is sent twice, it is saved only once.
+- **`run_id` groups the calls behind one reply.** In this chatbot it is the ID of the reply, so a log can be traced to the exact message.
+- **Token counts can be empty.** Empty means the provider didn't tell us, which is different from zero.
+- **Indexes match the reads:** a visitor's chats by date, a chat's messages, and logs by time, app, run and conversation.
+
+## Tradeoffs
+
+- **No login.** A private cookie decides which chats are yours. It is quick to try, but clearing cookies loses your chats.
+- **Redis adds one more thing to run**, but logs can wait there when the database is slow or down.
+- **Logs can be lost, chats come first.** The SDK retries for a few seconds and then drops the logs. It never slows down or breaks the chat.
+- **Redaction uses patterns.** Names and addresses are not caught. The chat messages themselves are stored as typed, because the chat needs them.
+- **Stats are calculated on every load.** This is simple and fine for this size, but not for millions of logs.
+- **The live demo runs the backend as one server**, because that is what free hosting allows. Docker Compose and Kubernetes run each part separately.
+
+## What I would improve with more time
+
+- Automated tests, starting with redaction, stopped replies and retries
+- Real accounts, and a separate key for each app that sends logs
+- Limit wrong attempts at the dashboard code
+- Cost per call, and alerts when errors go up
+- Delete or archive old logs, and pre-calculate stats
+- A screen to view and retry failed logs
+- Publish the SDK to npm and use it in my other app
